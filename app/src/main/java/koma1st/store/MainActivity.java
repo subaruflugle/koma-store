@@ -108,36 +108,89 @@ public class MainActivity extends Activity {
         }
     }
 
+    TextView upTitle, upMsg;
+    Button upBtn;
+    LinearLayout upCard;
+
+    int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+
     View buildUpdateView() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setGravity(Gravity.CENTER);
-        l.setBackgroundColor(Color.parseColor("#0A0608"));
-        l.setPadding(60, 60, 60, 60);
-        l.setClickable(true);
-        TextView t = new TextView(this);
-        t.setText("تحديث مطلوب");
-        t.setTextColor(Color.WHITE);
-        t.setTextSize(26);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setGravity(Gravity.CENTER);
-        TextView m = new TextView(this);
-        m.setText("يوجد إصدار جديد من Koma Store. لازم تحدّث التطبيق من موقعنا الرسمي عشان تكمل الاستخدام.");
-        m.setTextColor(Color.parseColor("#C9B8BC"));
-        m.setTextSize(16);
-        m.setGravity(Gravity.CENTER);
-        m.setPadding(0, 30, 0, 50);
-        Button bt = new Button(this);
-        bt.setText("تحديث من الموقع الرسمي");
-        bt.setOnClickListener(v -> {
+        FrameLayout scrim = new FrameLayout(this);
+        scrim.setBackgroundColor(Color.parseColor("#CC000000"));
+        scrim.setClickable(true);
+        upCard = new LinearLayout(this);
+        upCard.setOrientation(LinearLayout.VERTICAL);
+        upCard.setGravity(Gravity.CENTER_HORIZONTAL);
+        upCard.setPadding(dp(24), dp(28), dp(24), dp(24));
+        upTitle = new TextView(this);
+        upTitle.setText("تحديث مطلوب");
+        upTitle.setTextSize(22);
+        upTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        upTitle.setGravity(Gravity.CENTER);
+        upMsg = new TextView(this);
+        upMsg.setText("يوجد إصدار جديد من Koma Store. لازم تحدّث التطبيق من موقعنا الرسمي عشان تكمل الاستخدام.");
+        upMsg.setTextSize(15);
+        upMsg.setGravity(Gravity.CENTER);
+        upMsg.setLineSpacing(0, 1.25f);
+        upMsg.setPadding(0, dp(12), 0, dp(22));
+        upBtn = new Button(this);
+        upBtn.setText("تحديث من الموقع الرسمي");
+        upBtn.setAllCaps(false);
+        upBtn.setTextColor(Color.WHITE);
+        upBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        upBtn.setStateListAnimator(null);
+        upBtn.setOnClickListener(v -> {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_PAGE)));
             } catch (ActivityNotFoundException ignored) { }
         });
-        l.addView(t, new LinearLayout.LayoutParams(-1, -2));
-        l.addView(m, new LinearLayout.LayoutParams(-1, -2));
-        l.addView(bt, new LinearLayout.LayoutParams(-2, -2));
-        return l;
+        upCard.addView(upTitle, new LinearLayout.LayoutParams(-1, -2));
+        upCard.addView(upMsg, new LinearLayout.LayoutParams(-1, -2));
+        upCard.addView(upBtn, new LinearLayout.LayoutParams(-1, dp(50)));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+        lp.setMargins(dp(24), 0, dp(24), 0);
+        scrim.addView(upCard, lp);
+        styleUpdate(null);
+        return scrim;
+    }
+
+    static int col(String[] a, int i, String def) {
+        try {
+            if (a != null && i < a.length) {
+                String v = a[i].replace("\"", "").trim();
+                if (v.startsWith("#")) return Color.parseColor(v);
+            }
+        } catch (Exception ignored) { }
+        return Color.parseColor(def);
+    }
+
+    void styleUpdate(String csv) {
+        String[] a = csv == null ? null : csv.split("\\|");
+        int bg = col(a, 0, "#14090C"), fg = col(a, 1, "#FFFFFF"), ac = col(a, 2, "#FF5A4E"), ac2 = col(a, 3, "#FF9A4E"), ln = col(a, 4, "#3A1F24");
+        android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable();
+        card.setColor(bg);
+        card.setCornerRadius(dp(26));
+        card.setStroke(dp(1), ac);
+        upCard.setBackground(card);
+        upCard.setElevation(dp(16));
+        upTitle.setTextColor(fg);
+        upMsg.setTextColor((fg & 0x00FFFFFF) | 0xB3000000);
+        android.graphics.drawable.GradientDrawable btn = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{ac, ac2});
+        btn.setCornerRadius(dp(16));
+        upBtn.setBackground(btn);
+    }
+
+    void showUpdate() {
+        web.evaluateJavascript("(function(){var s=getComputedStyle(document.documentElement);return ['--bg','--fg','--accent','--accent2','--line'].map(function(k){return s.getPropertyValue(k).trim()}).join('|')})()", v -> {
+            styleUpdate(v);
+            updateView.setAlpha(0f);
+            updateView.setVisibility(View.VISIBLE);
+            upCard.setScaleX(0.9f);
+            upCard.setScaleY(0.9f);
+            updateView.animate().alpha(1f).setDuration(220).start();
+            upCard.animate().scaleX(1f).scaleY(1f).setDuration(260).start();
+        });
     }
 
     @Override
@@ -174,7 +227,8 @@ public class MainActivity extends Activity {
                 final boolean need = cmp(myVersion(), min) < 0;
                 runOnUiThread(() -> {
                     blocked = need;
-                    updateView.setVisibility(need ? View.VISIBLE : View.GONE);
+                    if (need) { if (updateView.getVisibility() != View.VISIBLE) showUpdate(); }
+                    else updateView.setVisibility(View.GONE);
                 });
             } catch (Exception ignored) { }
         }).start();
