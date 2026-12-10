@@ -17,7 +17,7 @@ public class PushService extends FirebaseMessagingService {
     @Override
     public void onMessageReceived(RemoteMessage m) {
         Map<String, String> d = m.getData();
-        String from = d.get("from"), body = d.get("body");
+        String from = d.get("sender") != null ? d.get("sender") : d.get("from"), body = d.get("body");
         if (from == null && body == null) return;
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) {
