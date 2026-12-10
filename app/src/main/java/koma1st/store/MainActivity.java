@@ -1,6 +1,11 @@
 package koma1st.store;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
+import android.os.Build;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
@@ -89,7 +94,18 @@ public class MainActivity extends Activity {
         root.addView(updateView, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
 
-        if (b == null) web.loadUrl(SITE); else web.restoreState(b);
+        String go = getIntent().getStringExtra("url");
+        if (b != null) web.restoreState(b); else web.loadUrl(go != null && go.startsWith(SITE) ? go : SITE);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9);
+        }
+        JobScheduler js = (JobScheduler) getSystemService(JOB_SCHEDULER_SERVICE);
+        if (js != null && js.getPendingJob(1) == null) {
+            js.schedule(new JobInfo.Builder(1, new ComponentName(this, NotifyJob.class))
+                    .setPeriodic(15 * 60 * 1000L)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPersisted(true).build());
+        }
     }
 
     View buildUpdateView() {
@@ -122,6 +138,19 @@ public class MainActivity extends Activity {
         l.addView(m, new LinearLayout.LayoutParams(-1, -2));
         l.addView(bt, new LinearLayout.LayoutParams(-2, -2));
         return l;
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        String go = i.getStringExtra("url");
+        if (go != null && go.startsWith(SITE)) web.loadUrl(go);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
     }
 
     @Override
