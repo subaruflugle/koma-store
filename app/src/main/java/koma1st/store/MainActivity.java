@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
+        s.setUserAgentString(s.getUserAgentString() + " KomaApp/1");
         s.setMediaPlaybackRequiresUserGesture(true);
         CookieManager.getInstance().setAcceptCookie(true);
         web.setBackgroundColor(Color.parseColor("#0A0608"));
