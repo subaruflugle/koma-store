@@ -27,7 +27,10 @@ public class PushService extends FirebaseMessagingService {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "msgs") : new Notification.Builder(this);
-        nb.setSmallIcon(android.R.drawable.stat_notify_chat)
+        nb.setSmallIcon(R.drawable.ic_stat)
+                .setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher))
+                .setColor(0xFFFF5A4E)
+                .setShowWhen(true)
                 .setContentTitle(from == null ? "رسالة جديدة" : from)
                 .setContentText(body == null ? "" : body)
                 .setStyle(new Notification.BigTextStyle().bigText(body == null ? "" : body))

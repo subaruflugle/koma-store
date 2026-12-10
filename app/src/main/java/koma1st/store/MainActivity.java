@@ -97,6 +97,10 @@ public class MainActivity extends Activity {
 
         String go = getIntent().getStringExtra("url");
         if (b != null) web.restoreState(b); else web.loadUrl(go != null && go.startsWith(SITE) ? go : SITE);
+        if (Build.VERSION.SDK_INT >= 26) {
+            ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE))
+                    .createNotificationChannel(new android.app.NotificationChannel("msgs", "الرسائل", android.app.NotificationManager.IMPORTANCE_HIGH));
+        }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9);
         }
