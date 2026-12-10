@@ -100,12 +100,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9);
         }
         JobScheduler js = (JobScheduler) getSystemService(JOB_SCHEDULER_SERVICE);
-        if (js != null && js.getPendingJob(1) == null) {
-            js.schedule(new JobInfo.Builder(1, new ComponentName(this, NotifyJob.class))
-                    .setPeriodic(15 * 60 * 1000L)
-                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .setPersisted(true).build());
-        }
+        if (js != null) js.cancel(1);
     }
 
     TextView upTitle, upMsg;
@@ -210,6 +205,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         checkUpdate();
+        registerPush();
     }
 
     void checkUpdate() {
@@ -232,6 +228,32 @@ public class MainActivity extends Activity {
                 });
             } catch (Exception ignored) { }
         }).start();
+    }
+
+    void registerPush() {
+        try {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnSuccessListener(t -> {
+                if (t == null) return;
+                final String ck = CookieManager.getInstance().getCookie(SITE);
+                if (ck == null || !ck.contains("sid=")) return;
+                new Thread(() -> {
+                    try {
+                        HttpURLConnection c = (HttpURLConnection) new URL(SITE + "api/push").openConnection();
+                        c.setRequestMethod("POST");
+                        c.setDoOutput(true);
+                        c.setConnectTimeout(8000);
+                        c.setReadTimeout(8000);
+                        c.setRequestProperty("Cookie", ck);
+                        c.setRequestProperty("x-req", "1");
+                        c.setRequestProperty("Origin", "https://koma1st.store");
+                        c.setRequestProperty("Content-Type", "application/json");
+                        c.getOutputStream().write(("{\"token\":\"" + t + "\"}").getBytes("UTF-8"));
+                        c.getResponseCode();
+                        c.disconnect();
+                    } catch (Exception ignored) { }
+                }).start();
+            });
+        } catch (Exception ignored) { }
     }
 
     String myVersion() {

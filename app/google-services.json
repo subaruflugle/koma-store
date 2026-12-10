@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "629264296579",
+    "project_id": "koma-store-3d9e0",
+    "storage_bucket": "koma-store-3d9e0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:629264296579:android:45eca5283926ebab7849b6",
+        "android_client_info": {
+          "package_name": "koma1st.store"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDrNIgWiGXevDkrKYSSDnlKupCkTvUYdOs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
