@@ -63,6 +63,22 @@ public class MainActivity extends Activity {
 
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageFinished(WebView v, String url) {
+                if (!failed) splash.setVisibility(View.GONE);
+            }
+
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, android.webkit.WebResourceError e) {
+                if (r.isForMainFrame()) {
+                    failed = true;
+                    splashMsg.setText("لا يوجد اتصال بالإنترنت");
+                    splashBtn.setVisibility(View.VISIBLE);
+                    splashBar.setVisibility(View.GONE);
+                    splash.setVisibility(View.VISIBLE);
+                }
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 String host = u.getHost() == null ? "" : u.getHost();
@@ -90,6 +106,8 @@ public class MainActivity extends Activity {
             }
         });
 
+        splash = buildSplash();
+        root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
         updateView = buildUpdateView();
         updateView.setVisibility(View.GONE);
         root.addView(updateView, new FrameLayout.LayoutParams(-1, -1));
@@ -106,6 +124,65 @@ public class MainActivity extends Activity {
         }
         JobScheduler js = (JobScheduler) getSystemService(JOB_SCHEDULER_SERVICE);
         if (js != null) js.cancel(1);
+    }
+
+    View splash;
+    TextView splashMsg;
+    Button splashBtn;
+    android.widget.ProgressBar splashBar;
+    boolean failed = false;
+
+    View buildSplash() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.parseColor("#3A0A12"), Color.parseColor("#0A0608"), Color.parseColor("#2A0709")});
+        l.setBackground(g);
+        l.setClickable(true);
+        android.widget.ImageView iv = new android.widget.ImageView(this);
+        iv.setImageResource(R.mipmap.ic_launcher);
+        l.addView(iv, new LinearLayout.LayoutParams(dp(110), dp(110)));
+        TextView t = new TextView(this);
+        t.setText("KOMA 1");
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(26);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(0, dp(14), 0, dp(4));
+        l.addView(t);
+        splashMsg = new TextView(this);
+        splashMsg.setText("koma1st");
+        splashMsg.setTextColor(Color.parseColor("#FF6B78"));
+        splashMsg.setTextSize(15);
+        l.addView(splashMsg);
+        splashBar = new android.widget.ProgressBar(this);
+        splashBar.getIndeterminateDrawable().setColorFilter(Color.parseColor("#E11D2E"), android.graphics.PorterDuff.Mode.SRC_IN);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(36), dp(36));
+        bp.topMargin = dp(24);
+        l.addView(splashBar, bp);
+        splashBtn = new Button(this);
+        splashBtn.setText("إعادة المحاولة");
+        splashBtn.setAllCaps(false);
+        splashBtn.setTextColor(Color.WHITE);
+        splashBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        splashBtn.setStateListAnimator(null);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(Color.parseColor("#E11D2E"));
+        bg.setCornerRadius(dp(14));
+        splashBtn.setBackground(bg);
+        splashBtn.setVisibility(View.GONE);
+        splashBtn.setOnClickListener(v -> {
+            failed = false;
+            splashMsg.setText("koma1st");
+            splashBtn.setVisibility(View.GONE);
+            splashBar.setVisibility(View.VISIBLE);
+            web.reload();
+        });
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(200), dp(48));
+        sp.topMargin = dp(20);
+        l.addView(splashBtn, sp);
+        return l;
     }
 
     TextView upTitle, upMsg;
