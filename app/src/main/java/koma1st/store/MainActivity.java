@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
                 if (r.isForMainFrame()) {
                     failed = true;
                     splashMsg.setText("لا يوجد اتصال بالإنترنت");
+                    splashMsg.setVisibility(View.VISIBLE);
                     splashBtn.setVisibility(View.VISIBLE);
                     splashBar.setVisibility(View.GONE);
                     splash.setVisibility(View.VISIBLE);
@@ -136,6 +137,27 @@ public class MainActivity extends Activity {
     boolean failed = false;
     long startAt = android.os.SystemClock.uptimeMillis();
 
+    static class GradMask extends View {
+        android.graphics.Bitmap bmp;
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        GradMask(android.content.Context c, int res) {
+            super(c);
+            bmp = android.graphics.BitmapFactory.decodeResource(c.getResources(), res);
+        }
+        @Override
+        protected void onDraw(android.graphics.Canvas cv) {
+            if (bmp == null) return;
+            int w = getWidth(), h = getHeight();
+            int n = cv.saveLayer(0, 0, w, h, null);
+            cv.drawBitmap(bmp, null, new android.graphics.Rect(0, 0, w, h), p);
+            android.graphics.Paint g = new android.graphics.Paint();
+            g.setShader(new android.graphics.LinearGradient(0, 0, w, h, Color.parseColor("#E11D2E"), Color.parseColor("#FF6A3D"), android.graphics.Shader.TileMode.CLAMP));
+            g.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN));
+            cv.drawRect(0, 0, w, h, g);
+            cv.restoreToCount(n);
+        }
+    }
+
     View buildSplash() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
@@ -145,28 +167,57 @@ public class MainActivity extends Activity {
                 new int[]{Color.parseColor("#3A0A12"), Color.parseColor("#0A0608"), Color.parseColor("#2A0709")});
         l.setBackground(g);
         l.setClickable(true);
-        android.widget.ImageView iv = new android.widget.ImageView(this);
-        iv.setImageResource(R.drawable.logo);
-        iv.setAdjustViewBounds(true);
-        iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        l.addView(iv, new LinearLayout.LayoutParams(dp(260), -2));
+
+        FrameLayout box = new FrameLayout(this);
+        GradMask gm = new GradMask(this, R.drawable.mask);
+        box.addView(gm, new FrameLayout.LayoutParams(dp(300), dp(124), Gravity.CENTER));
+        final TextView star = new TextView(this);
+        star.setText("★");
+        star.setTextSize(26);
+        star.setTextColor(Color.parseColor("#FFD27A"));
+        star.setShadowLayer(18, 0, 0, Color.parseColor("#FF6A3D"));
+        box.addView(star, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        l.addView(box, new LinearLayout.LayoutParams(dp(340), dp(190)));
+
+        android.animation.ObjectAnimator fl = android.animation.ObjectAnimator.ofFloat(box, "translationY", -dp(10), dp(10));
+        fl.setDuration(1700);
+        fl.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        fl.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        fl.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        fl.start();
+        android.animation.ValueAnimator orb = android.animation.ValueAnimator.ofFloat(0f, 6.2832f);
+        orb.setDuration(3200);
+        orb.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        orb.setInterpolator(new android.view.animation.LinearInterpolator());
+        orb.addUpdateListener(a -> {
+            float t = (float) a.getAnimatedValue();
+            star.setTranslationX((float) Math.cos(t) * dp(150));
+            star.setTranslationY((float) Math.sin(t) * dp(50));
+            star.setRotation(t * 57.3f);
+        });
+        orb.start();
+
         TextView t = new TextView(this);
-        t.setText("مرحباً في متجر كوما");
+        t.setText("KOMA يرحب بكم ♥");
         t.setTextColor(Color.WHITE);
-        t.setTextSize(24);
-        t.setGravity(Gravity.CENTER);
+        t.setTextSize(40);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0, dp(14), 0, dp(4));
-        l.addView(t);
+        t.setGravity(Gravity.CENTER);
+        t.setShadowLayer(24, 0, 0, Color.parseColor("#E11D2E"));
+        t.setPadding(dp(16), dp(20), dp(16), 0);
+        l.addView(t, new LinearLayout.LayoutParams(-1, -2));
+
         splashMsg = new TextView(this);
-        splashMsg.setText("koma1st");
         splashMsg.setTextColor(Color.parseColor("#FF6B78"));
-        splashMsg.setTextSize(15);
-        l.addView(splashMsg);
+        splashMsg.setTextSize(16);
+        splashMsg.setGravity(Gravity.CENTER);
+        splashMsg.setVisibility(View.GONE);
+        splashMsg.setPadding(0, dp(14), 0, 0);
+        l.addView(splashMsg, new LinearLayout.LayoutParams(-1, -2));
         splashBar = new android.widget.ProgressBar(this);
         splashBar.getIndeterminateDrawable().setColorFilter(Color.parseColor("#E11D2E"), android.graphics.PorterDuff.Mode.SRC_IN);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(36), dp(36));
-        bp.topMargin = dp(24);
+        bp.topMargin = dp(28);
         l.addView(splashBar, bp);
         splashBtn = new Button(this);
         splashBtn.setText("إعادة المحاولة");
@@ -181,9 +232,10 @@ public class MainActivity extends Activity {
         splashBtn.setVisibility(View.GONE);
         splashBtn.setOnClickListener(v -> {
             failed = false;
-            splashMsg.setText("koma1st");
+            splashMsg.setVisibility(View.GONE);
             splashBtn.setVisibility(View.GONE);
             splashBar.setVisibility(View.VISIBLE);
+            startAt = android.os.SystemClock.uptimeMillis();
             web.reload();
         });
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(200), dp(48));
