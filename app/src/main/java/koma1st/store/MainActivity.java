@@ -64,7 +64,10 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView v, String url) {
-                if (!failed) splash.setVisibility(View.GONE);
+                if (!failed) {
+                    long wait = Math.max(0, 1800 - (android.os.SystemClock.uptimeMillis() - startAt));
+                    splash.postDelayed(() -> { if (!failed) splash.setVisibility(View.GONE); }, wait);
+                }
             }
 
             @Override
@@ -131,6 +134,7 @@ public class MainActivity extends Activity {
     Button splashBtn;
     android.widget.ProgressBar splashBar;
     boolean failed = false;
+    long startAt = android.os.SystemClock.uptimeMillis();
 
     View buildSplash() {
         LinearLayout l = new LinearLayout(this);
@@ -142,12 +146,15 @@ public class MainActivity extends Activity {
         l.setBackground(g);
         l.setClickable(true);
         android.widget.ImageView iv = new android.widget.ImageView(this);
-        iv.setImageResource(R.mipmap.ic_launcher);
-        l.addView(iv, new LinearLayout.LayoutParams(dp(110), dp(110)));
+        iv.setImageResource(R.drawable.logo);
+        iv.setAdjustViewBounds(true);
+        iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        l.addView(iv, new LinearLayout.LayoutParams(dp(260), -2));
         TextView t = new TextView(this);
-        t.setText("KOMA 1");
+        t.setText("مرحباً في متجر كوما");
         t.setTextColor(Color.WHITE);
-        t.setTextSize(26);
+        t.setTextSize(24);
+        t.setGravity(Gravity.CENTER);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setPadding(0, dp(14), 0, dp(4));
         l.addView(t);
