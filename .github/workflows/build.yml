@@ -3,6 +3,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a public GitHub release after building
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: write
 jobs:
@@ -16,7 +22,14 @@ jobs:
         with: { gradle-version: 8.9 }
       - name: Build release APK
         run: gradle --no-daemon assembleRelease
+      - name: Save APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: koma-store-${{ github.ref_name }}
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
       - name: Publish release
+        if: github.event_name != 'workflow_dispatch' || inputs.publish == true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

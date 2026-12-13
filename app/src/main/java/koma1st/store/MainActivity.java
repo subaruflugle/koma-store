@@ -32,6 +32,7 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.util.ArrayList;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
@@ -56,6 +57,8 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(false);
         s.setAllowFileAccess(false);
         s.setUserAgentString(s.getUserAgentString() + " KomaApp/1");
         s.setMediaPlaybackRequiresUserGesture(true);
@@ -68,6 +71,7 @@ public class MainActivity extends Activity {
                 if (!failed) {
                     long wait = Math.max(0, 1800 - (android.os.SystemClock.uptimeMillis() - startAt));
                     splash.postDelayed(() -> { if (!failed) splash.setVisibility(View.GONE); }, wait);
+                    v.postDelayed(MainActivity.this::requestNotificationPermissionIfNeeded, 2500);
                 }
             }
 
@@ -99,16 +103,7 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest req) {
-                runOnUiThread(() -> {
-                    boolean audio = false;
-                    for (String r : req.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) audio = true;
-                    if (audio && Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        pendingPerm = req;
-                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 11);
-                    } else {
-                        req.grant(req.getResources());
-                    }
-                });
+                runOnUiThread(() -> requestWebPermissions(req));
             }
 
             @Override
@@ -138,22 +133,90 @@ public class MainActivity extends Activity {
             ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE))
                     .createNotificationChannel(new android.app.NotificationChannel("msgs", "الرسائل", android.app.NotificationManager.IMPORTANCE_HIGH));
         }
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9);
-        }
         JobScheduler js = (JobScheduler) getSystemService(JOB_SCHEDULER_SERVICE);
         if (js != null) js.cancel(1);
     }
 
+    private static final int WEB_PERMISSION_REQUEST = 11;
     PermissionRequest pendingPerm;
+    ArrayList<String> pendingWebResources = new ArrayList<>();
+    boolean notificationPrompted = false;
+
+    void requestWebPermissions(PermissionRequest req) {
+        Uri origin = req.getOrigin();
+        String host = origin == null || origin.getHost() == null ? "" : origin.getHost();
+        if (origin == null || !"https".equals(origin.getScheme()) ||
+                !("koma1st.store".equals(host) || "www.koma1st.store".equals(host))) {
+            req.deny();
+            return;
+        }
+
+        ArrayList<String> resources = new ArrayList<>();
+        ArrayList<String> androidPermissions = new ArrayList<>();
+        for (String resource : req.getResources()) {
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) {
+                resources.add(resource);
+                androidPermissions.add(Manifest.permission.RECORD_AUDIO);
+            } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
+                resources.add(resource);
+                androidPermissions.add(Manifest.permission.CAMERA);
+            } else {
+                req.deny();
+                return;
+            }
+        }
+        if (resources.isEmpty()) {
+            req.deny();
+            return;
+        }
+
+        ArrayList<String> missing = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 23) {
+            for (String permission : androidPermissions) {
+                if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED && !missing.contains(permission)) {
+                    missing.add(permission);
+                }
+            }
+        }
+        if (missing.isEmpty()) {
+            req.grant(resources.toArray(new String[0]));
+            return;
+        }
+        if (pendingPerm != null) {
+            req.deny();
+            return;
+        }
+        pendingPerm = req;
+        pendingWebResources = resources;
+        requestPermissions(missing.toArray(new String[0]), WEB_PERMISSION_REQUEST);
+    }
+
+    void requestNotificationPermissionIfNeeded() {
+        if (notificationPrompted || pendingPerm != null) return;
+        notificationPrompted = true;
+        if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9);
+        }
+    }
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
-        if (code == 11 && pendingPerm != null) {
-            if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) pendingPerm.grant(pendingPerm.getResources());
-            else pendingPerm.deny();
+        if (code == WEB_PERMISSION_REQUEST && pendingPerm != null) {
+            ArrayList<String> grantedResources = new ArrayList<>();
+            for (String resource : pendingWebResources) {
+                String permission = PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)
+                        ? Manifest.permission.RECORD_AUDIO : Manifest.permission.CAMERA;
+                if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    grantedResources.add(resource);
+                }
+            }
+            if (grantedResources.isEmpty()) pendingPerm.deny();
+            else pendingPerm.grant(grantedResources.toArray(new String[0]));
             pendingPerm = null;
+            pendingWebResources.clear();
+            web.postDelayed(this::requestNotificationPermissionIfNeeded, 1200);
         }
     }
 
