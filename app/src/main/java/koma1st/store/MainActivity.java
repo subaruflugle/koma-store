@@ -57,12 +57,15 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setLoadsImagesAutomatically(true);
+        s.setBlockNetworkImage(false);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(false);
         s.setAllowFileAccess(false);
         s.setUserAgentString(s.getUserAgentString() + " KomaApp/1");
         s.setMediaPlaybackRequiresUserGesture(true);
         CookieManager.getInstance().setAcceptCookie(true);
+        web.clearCache(true);
         web.setBackgroundColor(Color.parseColor("#0A0608"));
 
         web.setWebViewClient(new WebViewClient() {
@@ -104,6 +107,14 @@ public class MainActivity extends Activity {
             @Override
             public void onPermissionRequest(final PermissionRequest req) {
                 runOnUiThread(() -> requestWebPermissions(req));
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest req) {
+                if (pendingPerm == req) {
+                    pendingPerm = null;
+                    pendingWebResources.clear();
+                }
             }
 
             @Override
@@ -204,6 +215,7 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         if (code == WEB_PERMISSION_REQUEST && pendingPerm != null) {
+            PermissionRequest response = pendingPerm;
             ArrayList<String> grantedResources = new ArrayList<>();
             for (String resource : pendingWebResources) {
                 String permission = PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)
@@ -212,10 +224,12 @@ public class MainActivity extends Activity {
                     grantedResources.add(resource);
                 }
             }
-            if (grantedResources.isEmpty()) pendingPerm.deny();
-            else pendingPerm.grant(grantedResources.toArray(new String[0]));
             pendingPerm = null;
             pendingWebResources.clear();
+            try {
+                if (grantedResources.isEmpty()) response.deny();
+                else response.grant(grantedResources.toArray(new String[0]));
+            } catch (IllegalStateException ignored) { }
             web.postDelayed(this::requestNotificationPermissionIfNeeded, 1200);
         }
     }
