@@ -66,11 +66,14 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(true);
         CookieManager.getInstance().setAcceptCookie(true);
         web.clearCache(true);
+        web.setHorizontalScrollBarEnabled(false);
         web.setBackgroundColor(Color.parseColor("#0A0608"));
 
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView v, String url) {
+                v.scrollTo(0, 0);
+                v.evaluateJavascript("(function(){document.documentElement.scrollLeft=0;document.body.scrollLeft=0;window.scrollTo(0,0)})()", null);
                 if (!failed) {
                     long wait = Math.max(0, 1800 - (android.os.SystemClock.uptimeMillis() - startAt));
                     splash.postDelayed(() -> { if (!failed) splash.setVisibility(View.GONE); }, wait);
@@ -443,6 +446,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (web != null) web.evaluateJavascript("if(window.__komaStopRecording)window.__komaStopRecording()", null);
         CookieManager.getInstance().flush();
     }
 
