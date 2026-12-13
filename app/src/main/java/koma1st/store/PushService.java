@@ -23,9 +23,12 @@ public class PushService extends FirebaseMessagingService {
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(new NotificationChannel("msgs", "الرسائل", NotificationManager.IMPORTANCE_HIGH));
         }
-        Intent it = new Intent(this, MainActivity.class).putExtra("url", MainActivity.SITE + "#inbox")
+        String uid = d.get("uid");
+        boolean hasUid = uid != null && uid.matches("\\d+");
+        int nid = hasUid ? (int) (Long.parseLong(uid) % 100000) + 1 : (int) (System.currentTimeMillis() % 100000);
+        Intent it = new Intent(this, MainActivity.class).putExtra("url", MainActivity.SITE + (hasUid ? "#inbox/" + uid : "#inbox"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent pi = PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent pi = PendingIntent.getActivity(this, nid, it, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "msgs") : new Notification.Builder(this);
         nb.setSmallIcon(R.drawable.ic_stat)
                 .setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher))
@@ -36,7 +39,15 @@ public class PushService extends FirebaseMessagingService {
                 .setStyle(new Notification.BigTextStyle().bigText(body == null ? "" : body))
                 .setContentIntent(pi)
                 .setAutoCancel(true);
-        nm.notify((int) (System.currentTimeMillis() % 100000), nb.build());
+        if (hasUid && Build.VERSION.SDK_INT >= 20) {
+            android.app.RemoteInput ri = new android.app.RemoteInput.Builder("reply").setLabel("اكتب ردك").build();
+            Intent ri2 = new Intent(this, ReplyReceiver.class).putExtra("uid", uid).putExtra("nid", nid);
+            int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            PendingIntent rp = PendingIntent.getBroadcast(this, nid, ri2, fl);
+            Notification.Action act = new Notification.Action.Builder(R.drawable.ic_stat, "رد", rp).addRemoteInput(ri).build();
+            nb.addAction(act);
+        }
+        nm.notify(nid, nb.build());
     }
 
     @Override
